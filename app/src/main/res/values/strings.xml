@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- El resto de textos están en el núcleo (core/src/main/resources/i18n), compartidos con el escritorio -->
+<resources>
+    <string name="app_name" translatable="false">Enigmessage</string>
+</resources>

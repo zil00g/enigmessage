@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-120 -120 240 240" width="240" height="240">
+<circle r="105" fill="none" stroke="#7D4698" stroke-width="30" stroke-dasharray="15.5 15.5"/>
+<circle r="92" fill="#7D4698"/>
+<g fill="none" stroke="#FFFFFF" stroke-width="5"><circle r="76"/><circle r="58" stroke-opacity="0.85"/><circle r="40" stroke-opacity="0.7"/><circle r="22" stroke-opacity="0.6"/></g>
+</svg>

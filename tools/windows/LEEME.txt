@@ -1,0 +1,17 @@
+Enigmessage para Windows
+========================
+
+Instala Enigmessage con el instalador y ábrelo desde el menú Inicio.
+Tus datos se guardan cifrados con tu contraseña en %APPDATA%\Enigmessage.
+
+La primera vez Windows SmartScreen puede avisar de que el programa no es conocido:
+pulsa "Más información" y "Ejecutar de todas formas". Pasa con cualquier programa sin
+firma de código comercial.
+
+autotest.bat comprueba que todo funciona en este equipo (cifrado, base de datos y Tor)
+sin tocar tus datos.
+
+Incluye Tor Expert Bundle (torproject.org) y OpenJDK (Eclipse Temurin).
+
+Enigmessage es software libre bajo la licencia GNU GPL v3 o posterior (carpeta licencias).
+El código fuente se publica junto a cada versión.
