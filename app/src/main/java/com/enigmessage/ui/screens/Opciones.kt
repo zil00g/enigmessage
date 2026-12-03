@@ -156,6 +156,7 @@ private fun FicherosYAvisos() {
         Column(Modifier.weight(1f)) {
             Text(Tr("settings.files_encrypt"), color = paleta.texto)
             Text(Tr("settings.files_encrypt_hint"), color = paleta.gris, fontSize = 12.sp)
+            Text(Tr("settings.files_encrypt_old_hint"), color = paleta.gris, fontSize = 12.sp)
         }
         Switch(cifra, { si -> cifra = si; base.cifraFicheros = si })
     }
@@ -163,6 +164,8 @@ private fun FicherosYAvisos() {
     for ((c, k) in listOf(Contenido.TODO to "settings.notify_all", Contenido.NOMBRE to "settings.notify_name", Contenido.NADA to "settings.notify_none")) {
         Opcion(Tr(k), avisos == c) { avisos = c; base.contenidoAvisos = c }
     }
+    Text(Tr("settings.notify_hint"), color = paleta.gris, fontSize = 12.sp)
+    Text(Tr("settings.invisible_hint"), color = paleta.gris, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp))
 }
 
 @Composable

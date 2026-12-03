@@ -40,6 +40,7 @@ import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
@@ -60,6 +61,7 @@ import java.net.ServerSocket
 import java.security.MessageDigest
 import java.util.Base64
 import java.util.UUID
+import java.util.concurrent.Executors
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArraySet
 import java.util.concurrent.Semaphore
@@ -87,8 +89,13 @@ class Red(
     private val amenazas: Amenazas,
 ) {
     private val guarda = CoroutineExceptionHandler { _, e -> Log.d(ETIQUETA, "error en segundo plano", e) }
+    // Cada conexión se pasa la vida en lecturas que bloquean. Van en hilos propios para no agotar
+    // Dispatchers.IO, que comparten la base de datos y la pantalla. Cuántas hay ya lo limitan
+    // los huecos de saludo y de desconocidos.
+    private val hilosRed = Executors.newCachedThreadPool { r -> Thread(r, "red").apply { isDaemon = true } }
+        .asCoroutineDispatcher()
     private var ambito = nuevoAmbito()
-    private fun nuevoAmbito() = CoroutineScope(SupervisorJob() + Dispatchers.IO + guarda)
+    private fun nuevoAmbito() = CoroutineScope(SupervisorJob() + hilosRed + guarda)
 
     // Saludos sin terminar a la vez: que nadie nos tumbe abriendo conexiones
     private val saludando = Semaphore(MAX_SALUDOS)
@@ -125,7 +132,11 @@ class Red(
     private val sucesos0 = MutableSharedFlow<Suceso>(extraBufferCapacity = 64)
     val sucesos: SharedFlow<Suceso> = sucesos0
 
-    private class Bajada(val contacto: Long, val disp: String, val id: String, val tam: Long, val parte: File, val sale: Cofre.Escritor) {
+    private class Bajada(
+        val contacto: Long, val disp: String, val id: String, val tam: Long, val parte: File, val sale: Cofre.Escritor,
+        // Cuándo se pidió: si nadie manda nada en un rato, se puede volver a pedir
+        val pedida: Long = System.currentTimeMillis(),
+    ) {
         var llevado = Cofre.tamano(parte)
         var guardado = llevado
     }
@@ -398,12 +409,15 @@ class Red(
                     base.quitaDisp(clave, contacto)
                     return
                 }
-                recibe(contacto, clave, h)
+                // Primero la lista firmada que trae y comprobar que le incluye; solo después se hace caso
+                // de lo que dice (nombre, estado, imagen)
+                if (h.lista != null && h.firma != null) adoptaLista(q, h.lista, h.firma)
                 if (!deFiar(base.contacto(contacto) ?: return, clave)) {
                     Log.d(ETIQUETA, "dispositivo sin lista firmada que lo traiga: rechazado")
                     base.quitaDisp(clave, contacto)
                     return
                 }
+                recibe(contacto, clave, h)
             }
             guardado?.let { recibe(contacto, clave, it) }
 
@@ -429,9 +443,21 @@ class Red(
                 canales.remove(k)
                 dueno.remove(k)
                 seFue(k)
-                if (!conectado(contacto)) estados0.update { it - contacto }
+                if (!conectado(contacto)) {
+                    estados0.update { it - contacto }
+                    sinNadieQueMande(contacto)
+                }
             }
             toque.trySend(Unit)
+        }
+    }
+
+    // El contacto se ha quedado sin dispositivos conectados: lo que aún no empezó a llegar no va a llegar
+    private fun sinNadieQueMande(contacto: Long) {
+        bajadas.entries.filter { it.value.contacto == contacto && it.value.disp.isEmpty() }.forEach { (id, b) ->
+            runCatching { b.sale.cierra(entero = false) }
+            bajadas.remove(id)
+            base.cambiaFichero(id, paso = Paso.FALLIDO, llevado = Cofre.tamano(b.parte))
         }
     }
 
@@ -882,7 +908,13 @@ class Red(
     fun aceptaFichero(mensaje: String): Boolean {
         val f = base.fichero(mensaje) ?: return false
         val contacto = base.contactoDe(mensaje) ?: return false
-        if (bajadas.containsKey(mensaje) || f.paso == Paso.HECHO) return true
+        if (f.paso == Paso.HECHO) return true
+        bajadas[mensaje]?.let { ya ->
+            // Una que nadie ha empezado a mandar en un minuto se da por perdida y se vuelve a pedir
+            if (ya.disp.isNotEmpty() || System.currentTimeMillis() - ya.pedida < ESPERA_BAJADA) return true
+            bajadas.remove(mensaje)
+            runCatching { ya.sale.cierra(entero = false) }
+        }
         if (!conectado(contacto)) return false
         // Se aparta antes de nada: dos pulsaciones seguidas no abren dos veces el mismo fichero
         if (!abriendo.add(mensaje)) return true
@@ -965,7 +997,7 @@ class Red(
         var b = bajadas[mensaje] ?: return
         if (b.disp.isEmpty()) {
             // El primer trozo dice qué dispositivo manda el fichero. Los de otro se ignoran.
-            b = Bajada(b.contacto, disp, b.id, b.tam, b.parte, b.sale).also { it.llevado = b.llevado; it.guardado = b.guardado }
+            b = Bajada(b.contacto, disp, b.id, b.tam, b.parte, b.sale, b.pedida).also { it.llevado = b.llevado; it.guardado = b.guardado }
             bajadas[mensaje] = b
         } else if (b.disp != disp) return
         val n = t.size - Trama.CABECERA
@@ -990,7 +1022,9 @@ class Red(
     private fun acabado(contacto: Long, disp: String, id: String) {
         val mensaje = "$contacto:$id"
         val b = bajadas[mensaje] ?: return
-        if (b.disp != disp) return
+        // Un fichero vacío no manda ningún trozo y no se sabe quién lo envía: vale el que lo termina.
+        // El tamaño y el SHA-256 se comprueban igual más abajo.
+        if (b.disp.isNotEmpty() && b.disp != disp) return
         bajadas.remove(mensaje)
         val f = base.fichero(mensaje)
         if (f == null) {
@@ -1158,10 +1192,8 @@ class Red(
     fun quita(contacto: Long, bloquear: Boolean, sincro: Boolean = true) {
         val q = base.contacto(contacto) ?: return
         if (q.soyYo) return
-        val ficheros = base.rutas(contacto).map(::File) +
-            recibidos.listFiles().orEmpty().filter { f ->
-                f.name.endsWith(".part") && base.contactoDe("$contacto:${f.name.removeSuffix(".part")}") != null
-            }
+        // Lo que esté a medias vive en la carpeta del contacto, que se borra entera más abajo
+        val ficheros = base.rutas(contacto).map(::File)
         val claves = base.disps(contacto).map { it.clave.aHex() }
         // Primero la base de datos y luego las conexiones (ver habla)
         if (bloquear) {
@@ -1196,6 +1228,7 @@ class Red(
         private const val VIDA_VINCULO = 10 * 60_000L
         private const val MAX_PENDIENTES = 50
         private const val MAX_SALUDOS = 8
+        private const val ESPERA_BAJADA = 60_000L
         private const val MAX_EXTRANOS = 16
         private val HEX64 = Regex("^[0-9a-f]{64}$")
         private val ONION = Regex("^[a-z2-7]{56}$")
@@ -1212,11 +1245,39 @@ class Red(
             return if (this in (ahora - 365L * 86_400_000)..(ahora + 300_000)) this else ahora
         }
 
-        fun limpia(s: String, max: Int, saltos: Boolean = false): String =
-            s.filter { !it.isISOControl() || (saltos && it == '\n') }.take(max).trim()
+        // Fuera los caracteres de control y los de formato de Unicode (U+202E y compañía cambian el
+        // sentido del texto y hacen pasar "fdp.exe" por ".pdf"; U+200B no se ve). Se deja U+200D,
+        // que une los emojis compuestos. Se corta por caracteres completos, sin partir un emoji.
+        fun limpia(s: String, max: Int, saltos: Boolean = false): String {
+            val sb = StringBuilder()
+            var n = 0
+            s.codePoints().forEach { cp ->
+                val vale = when (Character.getType(cp).toByte()) {
+                    Character.CONTROL -> saltos && cp == '\n'.code
+                    Character.FORMAT -> cp == 0x200D
+                    else -> true
+                }
+                if (vale && n < max) { sb.appendCodePoint(cp); n++ }
+            }
+            return sb.toString().trim()
+        }
 
-        fun nombreSeguro(n: String): String =
-            limpia(n.substringAfterLast('/').substringAfterLast('\\'), 120).trimStart('.').ifBlank { Tr("file.default_name") }
+        private val RESERVADOS = Regex("^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\\..*)?$", RegexOption.IGNORE_CASE)
+
+        // Un nombre de fichero que no engañe ni en Linux ni en Windows: sin rutas, sin los caracteres
+        // que Windows no admite (los dos puntos abren un flujo alternativo en NTFS), sin puntos ni
+        // espacios al final (Windows los quita y "programa.exe." acabaría siendo "programa.exe")
+        // y sin los nombres reservados de Windows
+        fun nombreSeguro(n: String): String {
+            val b = limpia(n.substringAfterLast('/').substringAfterLast('\\'), 120)
+                .replace(Regex("[:*?\"<>|]"), "_")
+                .trim('.', ' ')
+            return when {
+                b.isBlank() -> Tr("file.default_name")
+                RESERVADOS.matches(b) -> "_$b"
+                else -> b
+            }
+        }
 
         fun sha256(s: InputStream): String {
             val md = MessageDigest.getInstance("SHA-256")

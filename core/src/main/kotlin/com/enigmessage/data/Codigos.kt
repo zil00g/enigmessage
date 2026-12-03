@@ -7,6 +7,7 @@
 package com.enigmessage.data
 
 import com.enigmessage.i18n.Tr
+import com.enigmessage.net.Red
 import java.util.Base64
 
 fun ByteArray.aHex(): String = joinToString("") { "%02x".format(it) }
@@ -49,7 +50,7 @@ class Invitacion(
             val disp = p[2].deB64()
             val cuenta = p[3].deB64()
             if (disp.size != 32 || cuenta.size != 32) return null
-            val nombre = String(p[4].deB64()).take(Base.MAX_NOMBRE).ifBlank { Tr("contact.default_name") }
+            val nombre = Red.limpia(String(p[4].deB64()), Base.MAX_NOMBRE).ifBlank { Tr("contact.default_name") }
             val caduca = p[5].toLongOrNull() ?: return null
             val ficha = p[6].deB64()
             if (ficha.size != FICHA) return null

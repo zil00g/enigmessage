@@ -18,7 +18,9 @@ enum class Contenido(val cod: String) {
     NADA("none");
 
     companion object {
-        fun de(cod: String?) = entries.firstOrNull { it.cod == cod } ?: TODO
+        // Por defecto solo quién escribe: el texto de una notificación lo puede guardar el sistema
+        // fuera de la base cifrada (Windows guarda su historial en disco, sin cifrar)
+        fun de(cod: String?) = entries.firstOrNull { it.cod == cod } ?: NOMBRE
     }
 }
 

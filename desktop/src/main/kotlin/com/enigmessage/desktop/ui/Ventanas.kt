@@ -347,11 +347,14 @@ fun Opciones(app: EstadoApp, s: Sesion) {
             Switch(cifra, { cifra = it; s.base.cifraFicheros = it })
         }
         Text(Tr("settings.files_encrypt_hint"), color = paleta.gris, fontSize = 12.sp)
+        Text(Tr("settings.files_encrypt_old_hint"), color = paleta.gris, fontSize = 12.sp)
         var avisos by remember { mutableStateOf(s.base.contenidoAvisos) }
         Text(Tr("settings.notify"), color = paleta.texto, fontSize = 13.sp, modifier = Modifier.padding(top = 8.dp))
         for ((c, k) in listOf(Contenido.TODO to "settings.notify_all", Contenido.NOMBRE to "settings.notify_name", Contenido.NADA to "settings.notify_none")) {
             Opcion(Tr(k), avisos == c) { avisos = c; s.base.contenidoAvisos = c }
         }
+        Text(Tr("settings.notify_hint"), color = paleta.gris, fontSize = 12.sp)
+        Text(Tr("settings.invisible_hint"), color = paleta.gris, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp))
     }, {
         Seccion(Tr("settings.connection"), arriba = 0.dp)
         Boton(Tr("settings.renew_tor"), Modifier.fillMaxWidth()) {

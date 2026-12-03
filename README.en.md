@@ -72,7 +72,7 @@ The data on each device is stored encrypted with a key derived from the password
 
 | Where | What is used |
 |---|---|
-| Handshake | X25519 + ML-KEM-768, Ed25519 signatures, BLAKE2b |
+| Handshake | X25519 + ML-KEM-768, Ed25519 signatures, BLAKE2b, XSalsa20-Poly1305 boxes |
 | Messages and files in transit | XChaCha20-Poly1305 |
 | Transport | Tor onion service v3, one circuit per contact |
 | Data on disk | Argon2id + encrypted database |
@@ -98,7 +98,11 @@ The Tor entry node sees that you use Tor and when. If that is a problem you need
 
 If someone gets the device unlocked with the session open, they can read what is on the screen. On Android screenshots are blocked, but on Linux and Windows there is no way to stop them.
 
-When you analyze a received file, its SHA-256 hash is checked over Tor with CIRCL, OTX and YARAify. The file never leaves the device and no API key is used, because a key is an account and it would tie you to everything you receive. Enigmessage never opens files. It only saves them where you tell it.
+When a device is unlinked, the new list reaches the contacts that are online at that moment. The others get it the next time they talk to the account, and until then they still accept the removed device. That comes with having no server.
+
+On Windows the program is installed in the user's own folder, without asking for admin rights. That means another program already running as that user could change its files.
+
+When you analyze a received file, its SHA-256 hash is checked over Tor with CIRCL, OTX and YARAify. The file never leaves the device and no API key is used, because a key is an account and it would tie you to everything you receive. A file being known to CIRCL does not mean it is harmless, only that it is a real catalogued program. That is why executables always ask for confirmation. Enigmessage never opens files. It only saves them where you tell it.
 
 ## A tour of the app
 
@@ -134,10 +138,10 @@ Everything is on the [releases](https://github.com/zil00g/enigmessage/releases/l
 
 | File | For |
 |---|---|
-| `Enigmessage-1.0.1-android.apk` | Phones with Android 8 or newer |
-| `Enigmessage-1.0.1-debian-amd64.deb` | Debian 13 or newer, 64 bit |
-| `Enigmessage-1.0.1-instalador-windows.exe` | 64 bit Windows, tested on Windows 10 |
-| `Enigmessage-1.0.1-codigo-fuente.tar.gz` | The source code of this version |
+| `Enigmessage-1.0.2-android.apk` | Phones with Android 8 or newer |
+| `Enigmessage-1.0.2-debian-amd64.deb` | Debian 13 or newer, 64 bit |
+| `Enigmessage-1.0.2-instalador-windows.exe` | 64 bit Windows, tested on Windows 10 |
+| `Enigmessage-1.0.2-codigo-fuente.tar.gz` | The source code of this version |
 
 ### Android
 
@@ -148,7 +152,7 @@ Download the `.apk` on the phone and open it. Android will ask for permission to
 From the download folder run:
 
 ```sh
-sudo apt install ./Enigmessage-1.0.1-debian-amd64.deb
+sudo apt install ./Enigmessage-1.0.2-debian-amd64.deb
 ```
 
 This also installs the Debian `tor` package, which is the one Enigmessage uses. To remove it use `sudo apt remove enigmessage`.
@@ -168,7 +172,7 @@ Every file is signed with my GPG key, and each release also has `SHA256SUMS`, si
 To check a file download it together with its `.asc` and run:
 
 ```sh
-gpg --verify Enigmessage-1.0.1-debian-amd64.deb.asc Enigmessage-1.0.1-debian-amd64.deb
+gpg --verify Enigmessage-1.0.2-debian-amd64.deb.asc Enigmessage-1.0.2-debian-amd64.deb
 ```
 
 To check all the sums at once download `SHA256SUMS` and `SHA256SUMS.asc` and in the same folder run:

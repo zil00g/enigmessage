@@ -79,6 +79,7 @@ class Canal private constructor(
         private val MAGIA = byteArrayOf('E'.code.toByte(), 'N'.code.toByte(), 'I'.code.toByte(), 'G'.code.toByte(), 4)
         // Lo más que puede durar el saludo entero. Quien vaya más lento ocupa un hueco a propósito.
         private const val SALUDO_ENTRA = 60_000L
+        private const val PRIMER_BLOQUE = 10_000L
         private const val SALUDO_SALE = 90_000L
         private const val ESPERA_QUIETO = 300_000
         private const val CAJA = 24 + 16 + 32 + 64
@@ -150,10 +151,14 @@ class Canal private constructor(
             sock.soTimeout = SALUDO_ENTRA.toInt()
             val entra = DataInputStream(sock.getInputStream().buffered())
             val sale = DataOutputStream(sock.getOutputStream().buffered())
+            // El primer bloque llega de un solo envío. Quien no lo manda entero en 10 s no viene a
+            // hablar sino a ocupar uno de los pocos huecos de saludo, así que se le corta.
+            val corte = vigia.schedule({ runCatching { sock.close() } }, PRIMER_BLOQUE, TimeUnit.MILLISECONDS)
             val magia = lee(entra, MAGIA.size)
             if (!magia.contentEquals(MAGIA)) throw IOException("protocolo desconocido")
             val eA = lee(entra, 32)
             val kemA = lee(entra, Kem.PUBLICA)
+            corte.cancel(false)
             val hola = magia + eA + kemA
 
             val (eB, eBs) = efimera()

@@ -70,7 +70,7 @@ Los datos de cada dispositivo se guardan cifrados con una clave que sale de la c
 
 | Dónde | Qué se usa |
 |---|---|
-| Saludo | X25519 + ML-KEM-768, firmas Ed25519, BLAKE2b |
+| Saludo | X25519 + ML-KEM-768, firmas Ed25519, BLAKE2b, cajas XSalsa20-Poly1305 |
 | Mensajes y archivos en tránsito | XChaCha20-Poly1305 |
 | Transporte | Servicio onion v3 de Tor, un circuito por contacto |
 | Datos en el disco | Argon2id + base de datos cifrada |
@@ -96,7 +96,11 @@ El nodo de entrada de Tor ve que se usa Tor y cuándo. Si eso es un problema hay
 
 Si alguien se hace con el dispositivo desbloqueado y con la sesión abierta, puede leer lo que se ve en pantalla. En Android las capturas de pantalla están bloqueadas, pero en Linux y en Windows no hay forma de impedirlas.
 
-Al analizar un archivo recibido se consulta su huella SHA-256 por Tor en CIRCL, OTX y YARAify. El archivo nunca sale del equipo y no se usa ninguna clave de API, porque una clave es una cuenta y ataría al usuario con todo lo que recibe. Enigmessage nunca abre los archivos, solo los guarda donde se le diga.
+Cuando se desvincula un dispositivo, la lista nueva llega a los contactos que estén conectados en ese momento. Los demás la reciben cuando vuelven a hablar con la cuenta, y hasta entonces todavía aceptan el dispositivo quitado. Es lo que tiene un sistema sin servidor.
+
+En Windows el programa se instala en la carpeta del propio usuario, sin pedir permisos de administrador. Eso quiere decir que otro programa que ya corra con ese usuario podría cambiar sus ficheros.
+
+Al analizar un archivo recibido se consulta su huella SHA-256 por Tor en CIRCL, OTX y YARAify. El archivo nunca sale del equipo y no se usa ninguna clave de API, porque una clave es una cuenta y ataría al usuario con todo lo que recibe. Que un archivo sea conocido en CIRCL no quiere decir que sea inofensivo, solo que es un programa que existe y está catalogado. Por eso los ejecutables piden confirmación siempre. Enigmessage nunca abre los archivos, solo los guarda donde se le diga.
 
 ## Recorrido por la aplicación
 
@@ -132,10 +136,10 @@ Todo se descarga desde la página de [versiones](https://github.com/zil00g/enigm
 
 | Archivo | Para |
 |---|---|
-| `Enigmessage-1.0.1-android.apk` | Móviles con Android 8 o superior |
-| `Enigmessage-1.0.1-debian-amd64.deb` | Debian 13 o superior de 64 bits |
-| `Enigmessage-1.0.1-instalador-windows.exe` | Windows de 64 bits, probado en Windows 10 |
-| `Enigmessage-1.0.1-codigo-fuente.tar.gz` | El código de esta versión |
+| `Enigmessage-1.0.2-android.apk` | Móviles con Android 8 o superior |
+| `Enigmessage-1.0.2-debian-amd64.deb` | Debian 13 o superior de 64 bits |
+| `Enigmessage-1.0.2-instalador-windows.exe` | Windows de 64 bits, probado en Windows 10 |
+| `Enigmessage-1.0.2-codigo-fuente.tar.gz` | El código de esta versión |
 
 ### Android
 
@@ -146,7 +150,7 @@ Se descarga el `.apk` en el móvil y se abre. Android pedirá permiso para insta
 Desde la carpeta de descarga se ejecuta:
 
 ```sh
-sudo apt install ./Enigmessage-1.0.1-debian-amd64.deb
+sudo apt install ./Enigmessage-1.0.2-debian-amd64.deb
 ```
 
 Con esto también se instala el paquete `tor` de Debian, que es el que usa Enigmessage. Para desinstalarlo se usa `sudo apt remove enigmessage`.
@@ -166,7 +170,7 @@ Cada archivo va firmado con mi clave GPG y en la página de cada versión está 
 Para comprobar un archivo se baja junto con su `.asc` y se ejecuta:
 
 ```sh
-gpg --verify Enigmessage-1.0.1-debian-amd64.deb.asc Enigmessage-1.0.1-debian-amd64.deb
+gpg --verify Enigmessage-1.0.2-debian-amd64.deb.asc Enigmessage-1.0.2-debian-amd64.deb
 ```
 
 Para comprobar todas las sumas de una vez se bajan `SHA256SUMS` y `SHA256SUMS.asc` y en la misma carpeta se ejecuta:
