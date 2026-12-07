@@ -21,6 +21,7 @@ import java.io.IOException
 import java.net.InetAddress
 import java.net.ServerSocket
 import java.net.Socket
+import java.util.concurrent.ExecutionException
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 
@@ -73,7 +74,11 @@ class CanalAndroidTest {
         hilos.submit {
             val dentro = px.accept()
             val fuera = Socket("127.0.0.1", pb)
-            hilos.submit { runCatching { fuera.getInputStream().copyTo(dentro.getOutputStream()) } }
+            // Cuando Bob corta, Ana se entera, como pasaría con una conexión de verdad
+            hilos.submit {
+                runCatching { fuera.getInputStream().copyTo(dentro.getOutputStream()) }
+                runCatching { dentro.close() }
+            }
             val e = dentro.getInputStream()
             val s = fuera.getOutputStream()
             s.write(e.readNBytes(5 + 32)); e.readNBytes(Kem.PUBLICA)
@@ -83,10 +88,15 @@ class CanalAndroidTest {
         try {
             Canal.llama(Socket("127.0.0.1", px.localPort), ana, bob.publica)
             fail("aceptó un saludo con la clave ML-KEM cambiada")
-        } catch (e: IOException) {
-            assertEquals("caja del contacto rota", e.message)
+        } catch (_: IOException) {
         }
-        runCatching { srv.get(5, TimeUnit.SECONDS) }
+        // Bob no puede abrir la caja de Ana y corta sin haber dicho quién es
+        try {
+            srv.get(5, TimeUnit.SECONDS)
+            fail("Bob aceptó un saludo con la clave ML-KEM cambiada")
+        } catch (e: ExecutionException) {
+            assertEquals("caja de quien llama rota", e.cause?.message)
+        }
         px.close(); hilos.shutdownNow()
     }
 
