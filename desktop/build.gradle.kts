@@ -9,7 +9,7 @@ plugins {
 
 // Enigmessage para Debian y Windows: la interfaz y lo propio del sistema; todo lo demás viene de :core
 
-val appVersion = "1.0.2"
+val appVersion = "1.0.3"
 val jdk21 = "/usr/lib/jvm/java-21-openjdk-amd64"
 
 java {

@@ -138,10 +138,10 @@ Everything is on the [releases](https://github.com/zil00g/enigmessage/releases/l
 
 | File | For |
 |---|---|
-| `Enigmessage-1.0.2-android.apk` | Phones with Android 8 or newer |
-| `Enigmessage-1.0.2-debian-amd64.deb` | Debian 13 or newer, 64 bit |
-| `Enigmessage-1.0.2-instalador-windows.exe` | 64 bit Windows, tested on Windows 10 |
-| `Enigmessage-1.0.2-codigo-fuente.tar.gz` | The source code of this version |
+| `Enigmessage-1.0.3-android.apk` | Phones with Android 8 or newer |
+| `Enigmessage-1.0.3-debian-amd64.deb` | Debian 13 or newer, 64 bit |
+| `Enigmessage-1.0.3-instalador-windows.exe` | 64 bit Windows, tested on Windows 10 |
+| `Enigmessage-1.0.3-codigo-fuente.tar.gz` | The source code of this version |
 
 ### Android
 
@@ -152,7 +152,7 @@ Download the `.apk` on the phone and open it. Android will ask for permission to
 From the download folder run:
 
 ```sh
-sudo apt install ./Enigmessage-1.0.2-debian-amd64.deb
+sudo apt install ./Enigmessage-1.0.3-debian-amd64.deb
 ```
 
 This also installs the Debian `tor` package, which is the one Enigmessage uses. To remove it use `sudo apt remove enigmessage`.
@@ -172,7 +172,7 @@ Every file is signed with my GPG key, and each release also has `SHA256SUMS`, si
 To check a file download it together with its `.asc` and run:
 
 ```sh
-gpg --verify Enigmessage-1.0.2-debian-amd64.deb.asc Enigmessage-1.0.2-debian-amd64.deb
+gpg --verify Enigmessage-1.0.3-debian-amd64.deb.asc Enigmessage-1.0.3-debian-amd64.deb
 ```
 
 To check all the sums at once download `SHA256SUMS` and `SHA256SUMS.asc` and in the same folder run:
