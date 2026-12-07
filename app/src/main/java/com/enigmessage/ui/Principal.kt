@@ -13,9 +13,11 @@ import android.os.Build
 import android.os.Bundle
 import android.os.SystemClock
 import android.view.WindowManager
+import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricManager.Authenticators.BIOMETRIC_STRONG
 import androidx.biometric.BiometricManager.Authenticators.BIOMETRIC_WEAK
 import androidx.biometric.BiometricManager.Authenticators.DEVICE_CREDENTIAL
@@ -183,14 +185,37 @@ class Principal : FragmentActivity() {
         LaunchedEffect(Unit) { abre() }
     }
 
+    // El bloqueo solo tapa la pantalla: la sesión sigue abierta por debajo para recibir mensajes y
+    // sus claves ya están en memoria. Las claves solo se sacan del Keystore al entrar con huella
+    // (Huella.kt), y ahí la huella sí descifra el secreto.
     private fun desbloquea() {
         val con = if (Build.VERSION.SDK_INT >= 30) BIOMETRIC_STRONG or DEVICE_CREDENTIAL else BIOMETRIC_WEAK or DEVICE_CREDENTIAL
+        if (BiometricManager.from(this).canAuthenticate(con) != BiometricManager.BIOMETRIC_SUCCESS) {
+            sinBloqueo()
+            return
+        }
         val p = BiometricPrompt(this, ContextCompat.getMainExecutor(this), object : BiometricPrompt.AuthenticationCallback() {
             override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
                 bloqueada = false
             }
+
+            override fun onAuthenticationError(codigo: Int, texto: CharSequence) {
+                if (codigo in SIN_FORMA_DE_DESBLOQUEAR) sinBloqueo()
+            }
         })
         p.authenticate(BiometricPrompt.PromptInfo.Builder().setTitle(Tr("lock.unlock_title")).setAllowedAuthenticators(con).build())
+    }
+
+    // El teléfono ya no tiene con qué desbloquear: se ha quitado el bloqueo de pantalla o no hay
+    // sensor. No se abre sin más. Se cierra la sesión, que borra la clave de la memoria, y se
+    // vuelve a pedir la contraseña. La sesión se cierra aquí mismo y no solo al pararse el
+    // servicio, para que al quitar el bloqueo no se vean los chats ni un instante.
+    private fun sinBloqueo() {
+        app.pref.bloqueo = false
+        app.cierra()
+        Servicio.sal(this)
+        bloqueada = false
+        Toast.makeText(this, Tr("lock.unavailable"), Toast.LENGTH_LONG).show()
     }
 
     override fun onStop() {
@@ -235,6 +260,15 @@ class Principal : FragmentActivity() {
     companion object {
         const val CONTACTO = "contact"
         private const val BLOQUEA_TRAS = 30_000L
+
+        // Errores de los que no se sale reintentando. Los demás, como cancelar o fallar la
+        // huella, dejan la app bloqueada para volver a probar.
+        private val SIN_FORMA_DE_DESBLOQUEAR = setOf(
+            BiometricPrompt.ERROR_NO_DEVICE_CREDENTIAL,
+            BiometricPrompt.ERROR_NO_BIOMETRICS,
+            BiometricPrompt.ERROR_HW_NOT_PRESENT,
+            BiometricPrompt.ERROR_SECURITY_UPDATE_REQUIRED,
+        )
 
         // La conversación que se ve ahora mismo, para no avisar de lo que ya se está leyendo
         @Volatile var enPantalla: Long = -1

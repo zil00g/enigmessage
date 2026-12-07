@@ -104,7 +104,7 @@ fun PantallaOpciones(atras: () -> Unit, alCambiar: () -> Unit) {
                 }
                 if (Huella.hay(c)) EntrarConHuella()
                 Text(Tr("settings.screenshots_blocked"), color = paleta.gris, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
-                FicherosYAvisos()
+                FicherosYAvisos(bloqueo)
 
                 Seccion(Tr("settings.scan"))
                 Text(Tr("settings.scan_hint"), color = paleta.gris, fontSize = 12.sp)
@@ -148,7 +148,7 @@ fun PantallaOpciones(atras: () -> Unit, alCambiar: () -> Unit) {
 
 // Cifrar los ficheros guardados y qué enseñan los avisos. Van en la base de datos cifrada.
 @Composable
-private fun FicherosYAvisos() {
+private fun FicherosYAvisos(bloqueo: Boolean) {
     val base = App.yo.sesion?.base ?: return
     var cifra by remember { mutableStateOf(base.cifraFicheros) }
     var avisos by remember { mutableStateOf(base.contenidoAvisos) }
@@ -165,6 +165,10 @@ private fun FicherosYAvisos() {
         Opcion(Tr(k), avisos == c) { avisos = c; base.contenidoAvisos = c }
     }
     Text(Tr("settings.notify_hint"), color = paleta.gris, fontSize = 12.sp)
+    // El bloqueo tapa la app, no las notificaciones
+    if (bloqueo && avisos == Contenido.TODO) {
+        Text(Tr("settings.notify_lock_warning"), color = paleta.peligro, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp))
+    }
     Text(Tr("settings.invisible_hint"), color = paleta.gris, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp))
 }
 
