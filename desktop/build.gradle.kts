@@ -103,7 +103,7 @@ tasks.register<Exec>("distDeb") {
 // Windows x64 desde Linux: el instalador (.exe), ver tools/build-windows.sh
 val windowsSkiko: Configuration by configurations.creating { isTransitive = false }
 dependencies {
-    windowsSkiko("org.jetbrains.skiko:skiko-awt-runtime-windows-x64:0.150.2")
+    windowsSkiko("org.jetbrains.skiko:skiko-awt-runtime-windows-x64:0.156.1")
 }
 
 tasks.register<Exec>("distWindows") {
