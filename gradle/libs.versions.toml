@@ -5,7 +5,7 @@ composeBom = "2026.09.00"
 activityCompose = "1.13.0"
 coreKtx = "1.19.1"
 lifecycle = "2.11.0"
-biometric = "1.1.0"
+biometric = "1.4.0"
 # biometric arrastra fragment 1.2.5, que rechaza los códigos de petición de ActivityResult
 # (la app se cerraba al abrir el escáner de QR): se fuerza una versión actual
 fragment = "1.9.1"
